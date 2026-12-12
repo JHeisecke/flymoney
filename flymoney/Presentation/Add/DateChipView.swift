@@ -98,6 +98,7 @@ private struct RecurrenceChipButton: View {
 			if let frequency {
 				RecurrenceSettingsView(frequency: frequency, date: date) { isRecurring = false; showingSettings = false }
 					.presentationDetents([.medium, .large])
+					.presentationDragIndicator(.visible)
 			}
 		}
 	}

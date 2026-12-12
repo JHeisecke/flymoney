@@ -43,6 +43,7 @@ struct AddExpenseView: View {
 				await viewModel.updateFrequency(frequency, for: series.id)
 			}
 			.presentationDetents([.medium, .large])
+			.presentationDragIndicator(.visible)
 		}
 		.modifier(GuidePresentation(coordinator: guides))
         .sheet(isPresented: $viewModel.showPrivateBudgets) {

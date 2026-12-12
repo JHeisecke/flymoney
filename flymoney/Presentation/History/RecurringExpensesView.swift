@@ -81,6 +81,7 @@ struct RecurringExpensesView: View {
 			.navigationTitle("Recurring expenses").navigationBarTitleDisplayMode(.inline)
 			.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton { dismiss() } } }
 		}
+		.presentationDragIndicator(.visible)
 		.task(id: loadAttempt) { await viewModel.load() }
 		.sheet(item: $selected) { selection in
 			RecurringSeriesEditor(series: selection.series, originDate: selection.originDate, title: viewModel.titleNames[selection.series.titleID] ?? "") { value in
@@ -121,47 +122,102 @@ struct RecurringSeriesEditor: View {
 	}
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section(title) {
-					TextField("Amount", value: $amount, format: .number).keyboardType(.decimalPad)
-					Picker("Frequency", selection: $series.frequency) {
-						ForEach(RecurrenceFrequency.allCases) { Text($0.label).tag($0) }
-					}
-					.onChange(of: series.frequency) { _, frequency in
-						guard let originDate, !userChangedDate else { return }
-						let date = frequency.next(after: originDate, anchorDay: series.anchorDay)
-						calculatedDate = date
-						series.nextDate = date
-					}
-					DatePicker("Next date", selection: $series.nextDate, displayedComponents: .date)
-						.onChange(of: series.nextDate) { _, date in
-							if calculatedDate == date { calculatedDate = nil; return }
-							userChangedDate = true
-							series.anchorDay = Calendar.current.component(.day, from: date)
+			ScrollView {
+				VStack(alignment: .leading, spacing: Theme.Spacing.s18) {
+					Text(title)
+						.font(Theme.Typography.display27)
+						.foregroundStyle(Theme.Colors.ink)
+						.accessibilityAddTraits(.isHeader)
+
+					VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+						Text("Amount")
+							.font(Theme.Typography.caption12)
+							.foregroundStyle(Theme.Colors.inkSecondary)
+						HStack(alignment: .firstTextBaseline) {
+							Text(Theme.Currency.symbol(for: series.amount.currencyCode))
+								.foregroundStyle(Theme.Colors.inkTertiary)
+							TextField("Amount", value: $amount, format: .number)
+								.keyboardType(.decimalPad)
+								.monospacedDigit()
 						}
-				}
-				if !isNew && series.status != .finished {
-					Section {
-						if series.status == .active {
-							Button { series.status = .paused } label: { actionLabel("Pause") }
-						} else {
-							Button { series.status = .active } label: { actionLabel("Resume") }
-						}
-						Button(role: .destructive) { series.status = .finished } label: { actionLabel("Finish series") }
+						.font(Theme.Typography.display27)
 					}
+					.padding(Theme.Spacing.lg)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.background(Theme.Colors.card, in: .rect(cornerRadius: Theme.Radius.md))
+
+					VStack(spacing: 0) {
+						LabeledContent("Frequency") {
+							Picker("Frequency", selection: $series.frequency) {
+								ForEach(RecurrenceFrequency.allCases) { Text($0.label).tag($0) }
+							}
+							.labelsHidden()
+							.pickerStyle(.menu)
+						}
+						.onChange(of: series.frequency) { _, frequency in
+							guard let originDate, !userChangedDate else { return }
+							let date = frequency.next(after: originDate, anchorDay: series.anchorDay)
+							calculatedDate = date
+							series.nextDate = date
+						}
+						.frame(minHeight: 50)
+						Divider()
+						DatePicker("Next date", selection: $series.nextDate, displayedComponents: .date)
+							.frame(minHeight: 50)
+							.onChange(of: series.nextDate) { _, date in
+								if calculatedDate == date { calculatedDate = nil; return }
+								userChangedDate = true
+								series.anchorDay = Calendar.current.component(.day, from: date)
+							}
+					}
+					.font(Theme.Typography.body16)
+					.padding(.horizontal, Theme.Spacing.lg)
+					.background(Theme.Colors.card, in: .rect(cornerRadius: Theme.Radius.md))
+
+					if !isNew && series.status != .finished {
+						VStack(spacing: 0) {
+							if series.status == .active {
+								Button { series.status = .paused } label: { actionLabel("Pause", icon: "pause") }
+							} else {
+								Button { series.status = .active } label: { actionLabel("Resume", icon: "play") }
+							}
+							Divider()
+							Button(role: .destructive) { series.status = .finished } label: {
+								actionLabel("Finish series", icon: "stop").foregroundStyle(Theme.Colors.danger)
+							}
+						}
+						.padding(.horizontal, Theme.Spacing.lg)
+						.background(Theme.Colors.card, in: .rect(cornerRadius: Theme.Radius.md))
+					}
+					if error { Text("Couldn’t save. Try again.").foregroundStyle(Theme.Colors.danger) }
 				}
-				if error { Text("Couldn’t save. Try again.").foregroundStyle(.red) }
+				.padding(Theme.Spacing.xxl)
 			}
-			.navigationTitle(isNew ? Text("Create series") : Text("Edit recurrence")).navigationBarTitleDisplayMode(.inline)
-			.toolbar {
-				ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-				ToolbarItem(placement: .topBarTrailing) { Button { Task { await persist() } } label: { Text(isNew ? String(localized: "Create series") : String(localized: "Save")) }.disabled(amount <= 0 || saving) }
+			.scrollDismissesKeyboard(.interactively)
+			.background(Theme.Colors.surface)
+			.safeAreaInset(edge: .bottom) {
+				SaveButton(title: isNew ? "Create series" : "Save", isLoading: saving, isDisabled: amount <= 0) {
+					Task { await persist() }
+				}
+				.padding(.horizontal, Theme.Spacing.xxl)
+				.padding(.vertical, Theme.Spacing.sm)
+				.background(Theme.Colors.surface)
 			}
+			.navigationTitle(isNew ? Text("Create series") : Text("Edit recurrence"))
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton { dismiss() } } }
+			.tint(Theme.Colors.accent)
 		}
+		.presentationDragIndicator(.visible)
 	}
-	private func actionLabel(_ text: LocalizedStringKey) -> some View {
-		Text(text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+
+	private func actionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
+		Label(text, systemImage: icon)
+			.font(Theme.Typography.body16)
+			.frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+			.contentShape(.rect)
 	}
+
 	private func persist() async {
 		saving = true; defer { saving = false }
 		series.amount = Money(majorUnits: amount, currencyCode: series.amount.currencyCode)
