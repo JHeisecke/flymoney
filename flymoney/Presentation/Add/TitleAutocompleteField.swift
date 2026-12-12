@@ -42,6 +42,7 @@ struct TitleAutocompleteField: View {
             .sheet(isPresented: $showAllTitles) {
                 AllTitlesManagementView(
                     viewModel: assembly.makeAllTitlesManagementViewModel(),
+					assembly: assembly,
                     onSelect: { title in
                         titleName = title.name
                         showAllTitles = false

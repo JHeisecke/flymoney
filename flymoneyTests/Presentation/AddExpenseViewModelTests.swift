@@ -26,6 +26,7 @@ struct AddExpenseViewModelTests {
 		searchDebounce: Duration = .milliseconds(1),
 		hasExpenses: (any HasExpensesUseCase)? = nil,
 		addExpense: (any AddExpenseUseCase)? = nil,
+		seriesUseCases: (any RecurringSeriesUseCases)? = nil,
 		defaults: UserDefaults = UserDefaults(suiteName: UUID().uuidString) ?? UserDefaults(),
 		onboardingKey: String = UUID().uuidString
 	) -> AddExpenseViewModel {
@@ -39,11 +40,54 @@ struct AddExpenseViewModelTests {
 			remainingBudget: budget,
 			fetchLimits: FetchEffectiveLimitsUseCaseImpl(limits: limits),
 			currencyCode: "USD",
+			seriesUseCases: seriesUseCases,
 			calendar: Self.utc,
 			defaults: defaults,
 			onboardingKey: onboardingKey,
 			searchDebounce: searchDebounce)
 		return vm
+	}
+
+	@Test("Changing a selected series frequency persists its identity and schedule, and failure retains the original", .tags(.viewModel))
+	func editExistingFrequency() async throws {
+		let title = ExpenseTitle(name: "Rent")
+		let original = RecurringSeries(originExpenseID: UUID(), titleID: title.id,
+			amount: Money(minorUnits: 5000, currencyCode: "USD"), frequency: .monthly,
+			nextDate: Date(timeIntervalSince1970: 1_800_000_000), anchorDay: 31)
+		let store = FrequencySeriesProbe(series: original)
+		let vm = makeVM(seriesUseCases: store)
+		await vm.select(title)
+		#expect(await vm.updateFrequency(.weekly, for: original.id))
+		let saved = try #require(try await store.all().first)
+		#expect(saved.id == original.id && saved.originExpenseID == original.originExpenseID)
+		#expect(saved.nextDate == original.nextDate && saved.anchorDay == original.anchorDay && saved.frequency == .weekly)
+		#expect(vm.activeSeries.first?.frequency == .weekly)
+		await store.failNextSave()
+		#expect(!(await vm.updateFrequency(.yearly, for: original.id)))
+		#expect(vm.activeSeries.first?.frequency == .weekly)
+		#expect(try await store.all().count == 1)
+	}
+
+	@Test("Multiple active series require a selection before an expense can be saved", .tags(.viewModel))
+	func multipleSeriesRequireSelection() async throws {
+		let title = ExpenseTitle(name: "Rent")
+		let original = RecurringSeries(originExpenseID: UUID(), titleID: title.id,
+			amount: Money(minorUnits: 5000, currencyCode: "USD"), frequency: .monthly,
+			nextDate: Date(timeIntervalSince1970: 1_800_000_000), anchorDay: 31)
+		var second = original
+		second.id = UUID()
+		let expenses = InMemoryExpenseRepository()
+		let titles = InMemoryExpenseTitleRepository()
+		try await titles.upsert(title)
+		let vm = makeVM(expenses: expenses, titles: titles, seriesUseCases: FrequencySeriesProbe(series: [original, second]))
+		await vm.select(title)
+		vm.form.amountDecimal = 50
+		await vm.save()
+		#expect(try await !expenses.hasExpenses())
+		#expect(vm.selectedSeriesID == nil)
+		vm.selectedSeriesID = original.id
+		await vm.save()
+		#expect(try await expenses.hasExpenses())
 	}
 
 	@Test("Empty history shows help; skipping preserves the draft and survives a new view model")
@@ -734,4 +778,18 @@ private actor DelayedHasExpenses: HasExpensesUseCase {
 		continuation?.resume(returning: false)
 		continuation = nil
 	}
+}
+
+private actor FrequencySeriesProbe: RecurringSeriesUseCases {
+	private var series: [RecurringSeries]
+	private var fail = false
+	init(series: RecurringSeries) { self.series = [series] }
+	init(series: [RecurringSeries]) { self.series = series }
+	func all() async throws -> [RecurringSeries] { series }
+	func contains(originExpenseID: UUID) async throws -> Bool { series.contains { $0.originExpenseID == originExpenseID } }
+	func save(_ value: RecurringSeries) async throws {
+		if fail { throw CocoaError(.fileWriteUnknown) }
+		if let index = series.firstIndex(where: { $0.id == value.id }) { series[index] = value }
+	}
+	func failNextSave() { fail = true }
 }

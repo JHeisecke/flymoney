@@ -9,7 +9,7 @@ import SwiftUI
 
 struct TitlesView: View {
 	@State private var viewModel: TitlesViewModel
-	@State private var guides = GuideCoordinator()
+	@State private var guides: GuideCoordinator
 	@State private var showGuides = false
 	@State private var showAllTitles = false
 	@State private var showBudgets = false
@@ -24,6 +24,7 @@ struct TitlesView: View {
 	init(viewModel: TitlesViewModel, assembly: AppAssembly, onExpenseDeleted: @escaping @MainActor () async -> Void) {
 		self.viewModel = viewModel
 		self.assembly = assembly
+		_guides = State(initialValue: GuideCoordinator(seen: assembly.onboardingSeen))
 		self.onExpenseDeleted = onExpenseDeleted
 	}
 
@@ -71,6 +72,7 @@ struct TitlesView: View {
 		.sheet(item: $viewModel.editor) { editorVM in
 			TitleEditorView(
 				viewModel: editorVM,
+				assembly: assembly,
 				onSave: { await viewModel.save(editorVM.form) },
 				onCancel: { viewModel.editor = nil },
 				onExpenseDeleted: onExpenseDeleted
@@ -96,6 +98,7 @@ struct TitlesView: View {
 		) {
 			AllTitlesManagementView(
 				viewModel: assembly.makeAllTitlesManagementViewModel(month: viewModel.month),
+				assembly: assembly,
 				onExpenseDeleted: onExpenseDeleted)
 		}
 	}

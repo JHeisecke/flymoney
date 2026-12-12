@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 @testable import flymoney
 
@@ -131,5 +132,33 @@ struct AmountFormattingTests {
 		let result = jpy.format(".", previousText: "1,000")
 		#expect(result.display == "1,000")
 		#expect(result.value == 1000)
+	}
+
+	@Test("Replacing middle digits keeps the insertion point before the untouched suffix")
+	func replaceMiddleDigits() {
+		let input = "1956.78" // Replaced 2,3 in 12,356.78 with 9.
+		let caret = input.index(input.startIndex, offsetBy: 2)
+		let result = format(input)
+		let selection = formatter.selection(.init(insertionPoint: caret), in: input, formatted: result.display)
+		guard case let .selection(range) = selection?.indices else {
+			Issue.record("Missing selection")
+			return
+		}
+		#expect(result.display[range.upperBound...] == "56.78")
+		#expect(result.value == Decimal(string: "1956.78"))
+	}
+
+	@Test("Regrouping preserves a range of digits in a Paraguayan amount")
+	func selectionAfterGrouping() {
+		let pyg = AmountFormatter(currencyCode: "PYG", locale: Locale(identifier: "es_PY"))
+		let input = "12345"
+		let range = input.index(input.startIndex, offsetBy: 1)..<input.index(input.startIndex, offsetBy: 4)
+		let display = pyg.format(input).display
+		let selection = pyg.selection(.init(range: range), in: input, formatted: display)
+		guard case let .selection(mapped) = selection?.indices else {
+			Issue.record("Missing selection")
+			return
+		}
+		#expect(display[mapped].filter(\.isNumber) == "234")
 	}
 }

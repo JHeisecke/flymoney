@@ -22,13 +22,20 @@ final class AddExpenseViewModel {
 
 	private(set) var suggestions: [ExpenseTitle] = []
 	private(set) var selectedTitleID: UUID?
+	private var selectedTitleName: String?
 	private(set) var budget: MonthSummary?
+	private(set) var activeSeries: [RecurringSeries] = []
+	var selectedSeriesID: UUID?
+	private(set) var isLoadingSeries = false
+	private(set) var isResolvingTitle = false
+	private var seriesGeneration = 0
+	private(set) var seriesLoadFailed = false
+	private let seriesUseCases: (any RecurringSeriesUseCases)?
 	private(set) var limitsByTitleID: [UUID: Money] = [:]
 
 	private let addExpense: any AddExpenseUseCase
 	private let hasExpenses: any HasExpensesUseCase
-	private let defaults: UserDefaults
-	private let onboardingKey: String
+	private let seen: OnboardingSeenStore
 	private var eligibilityGeneration = 0
 	private let searchTitles: any SearchExpenseTitlesUseCase
 	private let remainingBudget: any RemainingBudgetUseCase
@@ -43,14 +50,16 @@ final class AddExpenseViewModel {
 		 remainingBudget: any RemainingBudgetUseCase,
 		 fetchLimits: any FetchEffectiveLimitsUseCase,
 		 currencyCode: String,
+		 seriesUseCases: (any RecurringSeriesUseCases)? = nil,
+		 seen: OnboardingSeenStore? = nil,
 		 calendar: Calendar = .current,
 		 defaults: UserDefaults = .standard,
 		 onboardingKey: String = "firstExpenseHelpCompleted",
 		 searchDebounce: Duration = .milliseconds(200)) {
+		self.seen = seen ?? OnboardingSeenStore(defaults: defaults, firstExpenseKey: onboardingKey)
+		self.seriesUseCases = seriesUseCases
 		self.addExpense = addExpense
 		self.hasExpenses = hasExpenses
-		self.defaults = defaults
-		self.onboardingKey = onboardingKey
 		self.searchTitles = searchTitles
 		self.remainingBudget = remainingBudget
 		self.fetchLimits = fetchLimits
@@ -62,13 +71,13 @@ final class AddExpenseViewModel {
 	func refreshFirstExpenseHelp() async {
 		eligibilityGeneration += 1
 		let generation = eligibilityGeneration
-		guard !defaults.bool(forKey: onboardingKey) else {
+		guard !seen.firstExpenseCompleted else {
 			showFirstExpenseHelp = false
 			return
 		}
 		do {
 			let exists = try await hasExpenses.execute()
-			guard generation == eligibilityGeneration, !defaults.bool(forKey: onboardingKey) else { return }
+			guard generation == eligibilityGeneration, !seen.firstExpenseCompleted else { return }
 			if exists {
 				finishFirstExpenseHelp()
 			} else {
@@ -81,16 +90,24 @@ final class AddExpenseViewModel {
 
 	func finishFirstExpenseHelp() {
 		eligibilityGeneration += 1
-		defaults.set(true, forKey: onboardingKey)
+		seen.firstExpenseCompleted = true
 		showFirstExpenseHelp = false
 	}
 
 	func search(_ query: String) {
 		searchTask?.cancel()
+		isResolvingTitle = true
 		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+		if selectedTitleID != nil && selectedTitleName?.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive], range: nil, locale: .current) != .orderedSame {
+			selectedTitleName = nil
+			seriesGeneration += 1; isLoadingSeries = false; seriesLoadFailed = false
+			selectedTitleID = nil; activeSeries = []; selectedSeriesID = nil; budget = nil
+		}
 		guard !trimmed.isEmpty else {
+			isResolvingTitle = false
 			suggestions = []
 			selectedTitleID = nil
+			activeSeries = []; selectedSeriesID = nil; seriesLoadFailed = false
 			budget = nil
 			limitsByTitleID = [:]
 			return
@@ -99,6 +116,7 @@ final class AddExpenseViewModel {
 			try? await Task.sleep(for: searchDebounce)
 			guard !Task.isCancelled else { return }
 			await performSearch(trimmed)
+			if !Task.isCancelled { isResolvingTitle = false }
 		}
 	}
 
@@ -121,6 +139,8 @@ final class AddExpenseViewModel {
 		form.titleName = title.name
 		suggestions = []
 		selectedTitleID = title.id
+		selectedTitleName = title.name
+		await loadSeries(for: title.id)
 		await loadBudget(for: title.id)
 	}
 
@@ -129,10 +149,42 @@ final class AddExpenseViewModel {
 			$0.name.compare(text, options: [.caseInsensitive, .diacriticInsensitive], range: nil, locale: .current) == .orderedSame
 		}) {
 			selectedTitleID = match.id
+			selectedTitleName = match.name
+			await loadSeries(for: match.id)
 			await loadBudget(for: match.id)
 		} else {
 			selectedTitleID = nil
+			activeSeries = []; selectedSeriesID = nil; seriesLoadFailed = false
 			budget = nil
+		}
+	}
+
+	func loadSeries(for titleID: UUID) async {
+		guard let seriesUseCases else { return }
+		seriesGeneration += 1
+		let generation = seriesGeneration
+		isLoadingSeries = true
+		defer { if generation == seriesGeneration { isLoadingSeries = false } }
+		let previousSelection = selectedSeriesID
+		activeSeries = []; selectedSeriesID = nil; seriesLoadFailed = false
+		do {
+			let values = try await seriesUseCases.active(titleID: titleID)
+			guard generation == seriesGeneration, selectedTitleID == titleID, !Task.isCancelled else { return }
+			activeSeries = values.sorted { $0.nextDate < $1.nextDate }
+			if let previousSelection, values.contains(where: { $0.id == previousSelection }) { selectedSeriesID = previousSelection }
+			else if values.count == 1 { selectedSeriesID = values[0].id }
+		} catch { if generation == seriesGeneration && selectedTitleID == titleID { seriesLoadFailed = true } }
+	}
+
+	func updateFrequency(_ frequency: RecurrenceFrequency, for id: UUID) async -> Bool {
+		guard let seriesUseCases, var series = activeSeries.first(where: { $0.id == id }) else { return false }
+		series.frequency = frequency
+		do {
+			try await seriesUseCases.save(series)
+			if let index = activeSeries.firstIndex(where: { $0.id == id }) { activeSeries[index] = series }
+			return true
+		} catch {
+			return false
 		}
 	}
 
@@ -147,7 +199,8 @@ final class AddExpenseViewModel {
 	}
 
 	func save() async {
-        guard !isSaving, !showPrivateBudgets, !showMinesweeper else { return }
+        guard !isSaving, !isLoadingSeries, !isResolvingTitle, !showPrivateBudgets, !showMinesweeper,
+			activeSeries.count <= 1 || selectedSeriesID != nil else { return }
         switch EasterEggDestination.resolve(amount: form.amountDecimal, category: form.titleName) {
         case .privateBudgets:
             searchTask?.cancel()
@@ -187,14 +240,19 @@ final class AddExpenseViewModel {
 		defer { isSaving = false }
 		saveError = nil
 		do {
-			_ = try await addExpense.execute(
-				amount: clean.amount, titleName: clean.titleName, date: clean.date, detail: clean.detail, frequency: form.isRecurring ? form.recurrenceFrequency : nil)
+			if let selectedSeriesID, activeSeries.contains(where: { $0.id == selectedSeriesID }) {
+				_ = try await addExpense.execute(amount: clean.amount, titleName: clean.titleName, date: clean.date, detail: clean.detail, seriesID: selectedSeriesID)
+			} else {
+				_ = try await addExpense.execute(
+					amount: clean.amount, titleName: clean.titleName, date: clean.date, detail: clean.detail, frequency: activeSeries.isEmpty && !seriesLoadFailed && form.isRecurring ? form.recurrenceFrequency : nil)
+			}
 			didSaveGuidedExpense = showFirstExpenseHelp
 			finishFirstExpenseHelp()
 			searchTask?.cancel()
 			form.reset()
 			suggestions = []
 			selectedTitleID = nil
+			activeSeries = []; selectedSeriesID = nil; seriesLoadFailed = false
 			budget = nil
 			limitsByTitleID = [:]
 			didJustSave = true
@@ -213,6 +271,7 @@ final class AddExpenseViewModel {
 	func refreshAfterExternalChange() async {
 		await refreshFirstExpenseHelp()
 		if let selectedTitleID {
+			await loadSeries(for: selectedTitleID)
 			await loadBudget(for: selectedTitleID)
 		}
 		limitsByTitleID = (try? await fetchLimits.execute(currentMonth)) ?? [:]

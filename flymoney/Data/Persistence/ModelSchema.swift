@@ -302,10 +302,25 @@ enum ExpenseSchemaV9: VersionedSchema {
 	static let versionIdentifier = Schema.Version(9, 0, 0)
 	static var models: [any PersistentModel.Type] {
 		[
-			ExpenseModel.self, ExpenseTitleModel.self, TitleLimitModel.self, TitleAliasModel.self,
+			ExpenseSchemaV9.ExpenseModel.self, ExpenseTitleModel.self, TitleLimitModel.self, TitleAliasModel.self,
 			BudgetPlanModel.self, BudgetCategoryLinkModel.self, BudgetSharingSelectionModel.self,
 			BudgetImportReceiptModel.self,
 		]
+	}
+	@Model final class ExpenseModel {
+		@Attribute(.unique) var id: UUID
+		var amountMinorUnits: Int
+		var currencyCode: String
+		var titleID: UUID
+		var date: Date
+		var detail: String?
+		var isRecurring: Bool = false
+		var importFingerprint: String?
+		init(id: UUID, amountMinorUnits: Int, currencyCode: String, titleID: UUID, date: Date, detail: String? = nil, importFingerprint: String? = nil, isRecurring: Bool = false) {
+			self.id = id; self.amountMinorUnits = amountMinorUnits; self.currencyCode = currencyCode
+			self.titleID = titleID; self.date = date; self.detail = detail
+			self.importFingerprint = importFingerprint; self.isRecurring = isRecurring
+		}
 	}
 }
 
@@ -321,7 +336,14 @@ enum ExpenseSchemaV11: VersionedSchema {
 	static var models: [any PersistentModel.Type] { ExpenseSchemaV10.models + [RecurringSeriesModel.self] }
 }
 
+enum ExpenseSchemaV12: VersionedSchema {
+	static let versionIdentifier = Schema.Version(12, 0, 0)
+	static var models: [any PersistentModel.Type] {
+		[ExpenseModel.self, ExpenseTitleModel.self, TitleLimitModel.self, TitleAliasModel.self, BudgetPlanModel.self, BudgetCategoryLinkModel.self, BudgetSharingSelectionModel.self, BudgetImportReceiptModel.self, SavedBudgetModel.self, RecurringSeriesModel.self]
+	}
+}
+
 enum ModelSchema {
-	static let models: [any PersistentModel.Type] = ExpenseSchemaV11.models
+	static let models: [any PersistentModel.Type] = ExpenseSchemaV12.models
 	static let schema = Schema(models)
 }

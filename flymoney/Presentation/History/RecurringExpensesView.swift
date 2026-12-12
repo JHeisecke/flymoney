@@ -2,6 +2,8 @@
 //  RecurringExpensesView.swift
 //  flymoney
 //
+//  Created by Javier Heisecke on 2026-11-07.
+//
 
 import SwiftUI
 
@@ -9,9 +11,7 @@ struct RecurringExpensesView: View {
 	@Environment(\.dismiss) private var dismiss
 	@State private var viewModel: RecurringExpensesViewModel
 	@State private var loadAttempt = 0
-	@State private var selected: RecurringSeries?
-	@State private var convertingLegacy = false
-	@State private var conversionDate: Date?
+	@State private var selected: SeriesSelection?
 
 	init(viewModel: RecurringExpensesViewModel) { _viewModel = State(initialValue: viewModel) }
 
@@ -32,36 +32,49 @@ struct RecurringExpensesView: View {
 							ForEach([RecurringSeries.Status.active, .paused, .finished], id: \.self) { status in
 								let items = viewModel.series.filter { $0.status == status }
 								if !items.isEmpty {
-									Section(statusLabel(status)) {
+									Section {
 										ForEach(items) { item in
-											Button { convertingLegacy = false; conversionDate = nil; selected = item } label: {
-												VStack(alignment: .leading, spacing: 4) {
-													HStack { Text(viewModel.titleNames[item.titleID] ?? String(localized: Lexicon.untitled)); Spacer(); Text(item.amount.formatted()) }
-													Text(item.frequency.label).foregroundStyle(Theme.Colors.textSubtle)
-													Text(item.nextDate, format: .dateTime.day().month().year()).foregroundStyle(Theme.Colors.textSubtle)
-												}.frame(maxWidth: .infinity, alignment: .leading)
-											}.foregroundStyle(Theme.Colors.inkSecondary)
+											Button {
+												selected = SeriesSelection(series: item, originDate: nil)
+											} label: {
+												ExpenseListRow(
+													title: viewModel.titleNames[item.titleID] ?? String(localized: Lexicon.untitled),
+													subtitle: item.frequency.label,
+													detail: item.nextDate.formatted(.dateTime.day().month().year()),
+													amount: item.amount
+												)
+											}
+											.buttonStyle(.hapticPlain)
+											.expenseListRowStyle()
 										}
+									} header: {
+										DaySectionHeader(label: statusLabel(status))
 									}
 								}
 							}
 							if !sections.isEmpty {
-								Section("Without frequency") {
+								Section {
 									ForEach(sections) { section in
 										ForEach(section.rows) { row in
 											Button {
-												convertingLegacy = true
-												conversionDate = row.date
 												let day = Calendar.current.component(.day, from: row.date)
-												selected = RecurringSeries(originExpenseID: row.id, titleID: row.titleID, amount: row.amount,
+												let series = RecurringSeries(originExpenseID: row.id, titleID: row.titleID, amount: row.amount,
 													frequency: .monthly, nextDate: RecurrenceFrequency.monthly.next(after: row.date, anchorDay: day), anchorDay: day)
+												selected = SeriesSelection(series: series, originDate: row.date)
 											} label: { ExpenseRowView(row: row, showsRecordedDate: true) }
+											.buttonStyle(.hapticPlain)
+											.expenseListRowStyle()
 											.accessibilityHint("Set up a recurring series")
 										}
 									}
+								} header: {
+									DaySectionHeader(label: String(localized: "Without frequency"))
 								}
 							}
-						}.scrollContentBackground(.hidden)
+						}
+						.listStyle(.plain)
+						.scrollIndicators(.hidden)
+						.scrollContentBackground(.hidden)
 					}
 				}
 			}.frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.Colors.surface)
@@ -69,8 +82,8 @@ struct RecurringExpensesView: View {
 			.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton { dismiss() } } }
 		}
 		.task(id: loadAttempt) { await viewModel.load() }
-		.sheet(item: $selected) { series in
-			RecurringSeriesEditor(series: series, originDate: conversionDate, title: viewModel.titleNames[series.titleID] ?? "") { value in
+		.sheet(item: $selected) { selection in
+			RecurringSeriesEditor(series: selection.series, originDate: selection.originDate, title: viewModel.titleNames[selection.series.titleID] ?? "") { value in
 				try await viewModel.save(value)
 			}
 		}
@@ -84,7 +97,13 @@ struct RecurringExpensesView: View {
 	}
 }
 
-private struct RecurringSeriesEditor: View {
+struct SeriesSelection: Identifiable {
+	let series: RecurringSeries
+	let originDate: Date?
+	var id: UUID { series.id }
+}
+
+struct RecurringSeriesEditor: View {
 	@Environment(\.dismiss) private var dismiss
 	@State private var series: RecurringSeries
 	@State private var amount: Decimal

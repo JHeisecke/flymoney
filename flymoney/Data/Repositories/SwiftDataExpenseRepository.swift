@@ -21,12 +21,14 @@ actor SwiftDataExpenseRepository: ExpenseRepository {
 			detail: expense.detail,
 			isRecurring: expense.isRecurring
 		)
+		model.recurringSeriesID = expense.recurringSeriesID
 		modelContext.insert(model)
 		if let frequency = expense.newSeriesFrequency {
 			let day = Calendar.current.component(.day, from: expense.date)
 			let series = RecurringSeries(originExpenseID: expense.id, titleID: expense.titleID,
 				amount: expense.amount, frequency: frequency,
 				nextDate: frequency.next(after: expense.date, anchorDay: day), anchorDay: day)
+			model.recurringSeriesID = series.id
 			modelContext.insert(RecurringSeriesModel(series))
 		}
 		do { try modelContext.save() } catch { modelContext.rollback(); throw error }
@@ -101,6 +103,17 @@ actor SwiftDataExpenseRepository: ExpenseRepository {
 		return try modelContext.fetch(descriptor).map { $0.toEntity() }
 	}
 
+	func hasRecurringExpenses() async throws -> Bool {
+		var descriptor = FetchDescriptor<ExpenseModel>(predicate: #Predicate { $0.isRecurring })
+		descriptor.fetchLimit = 1
+		return try !modelContext.fetch(descriptor).isEmpty
+	}
+	func recurringSeriesID(forExpenseID id: UUID) async throws -> UUID? {
+		var descriptor = FetchDescriptor<ExpenseModel>(predicate: #Predicate { $0.id == id })
+		descriptor.fetchLimit = 1
+		return try modelContext.fetch(descriptor).first?.recurringSeriesID
+	}
+
 	func hasExpenses() async throws -> Bool {
 		var descriptor = FetchDescriptor<ExpenseModel>()
 		descriptor.fetchLimit = 1
@@ -137,7 +150,7 @@ actor SwiftDataExpenseRepository: ExpenseRepository {
 
 extension ExpenseModel {
 	func toEntity() -> Expense {
-		Expense(
+		var expense = Expense(
 			id: id,
 			amount: Money(minorUnits: amountMinorUnits, currencyCode: currencyCode),
 			titleID: titleID,
@@ -145,5 +158,7 @@ extension ExpenseModel {
 			detail: detail,
 			isRecurring: isRecurring
 		)
+		expense.recurringSeriesID = recurringSeriesID
+		return expense
 	}
 }

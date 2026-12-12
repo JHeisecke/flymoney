@@ -10,7 +10,8 @@ import SwiftUI
 struct AddExpenseView: View {
 	@State private var viewModel: AddExpenseViewModel
 	@State private var showSuggestions = false
-	@State private var guides = GuideCoordinator()
+	@State private var editingSeries: RecurringSeries?
+	@State private var guides: GuideCoordinator
 	@Environment(\.haptics) private var haptics
 	let assembly: AppAssembly
 	/// `RootView` owns the single import-sheet presentation site (shared with
@@ -23,6 +24,7 @@ struct AddExpenseView: View {
 	) {
 		_viewModel = State(initialValue: viewModel)
 		self.assembly = assembly
+		_guides = State(initialValue: GuideCoordinator(seen: assembly.onboardingSeen))
 		self.onImportRequested = onImportRequested
 	}
 
@@ -30,11 +32,18 @@ struct AddExpenseView: View {
 		GeometryReader { geometry in
 			ScrollView {
 				formContent
-					.frame(minHeight: geometry.size.height, alignment: .top)
+					.frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .top)
+					.background { Color.clear.dismissKeyboardOnTap() }
 			}
 			.clipped()
 		}
 		.background(Theme.Colors.surface)
+		.sheet(item: $editingSeries) { series in
+			ExistingSeriesFrequencyView(series: series) { frequency in
+				await viewModel.updateFrequency(frequency, for: series.id)
+			}
+			.presentationDetents([.medium, .large])
+		}
 		.modifier(GuidePresentation(coordinator: guides))
         .sheet(isPresented: $viewModel.showPrivateBudgets) {
             assembly.makePrivateBudgetView {
@@ -44,7 +53,6 @@ struct AddExpenseView: View {
         .fullScreenCover(isPresented: $viewModel.showMinesweeper) {
             assembly.makeMinesweeperView(expenseModel: viewModel)
         }
-		.dismissKeyboardOnTap()
 		.simultaneousGesture(TapGesture().onEnded { showSuggestions = false })
 		.task { await viewModel.refreshFirstExpenseHelp() }
 		.onChange(of: viewModel.didJustSave) { _, isTrue in
@@ -107,15 +115,45 @@ struct AddExpenseView: View {
 			ExpenseNoteField(text: $viewModel.form.detail)
 				.padding(.top, Theme.Spacing.s14)
 
-			DateChipView(date: $viewModel.form.date, isRecurring: $viewModel.form.isRecurring, frequency: $viewModel.form.recurrenceFrequency)
-				.padding(.top, Theme.Spacing.s18)
+			Group {
+				if viewModel.activeSeries.isEmpty && !viewModel.seriesLoadFailed {
+					DateChipView(date: $viewModel.form.date, isRecurring: $viewModel.form.isRecurring, frequency: $viewModel.form.recurrenceFrequency)
+				} else {
+					HStack {
+						DateChipView(date: $viewModel.form.date)
+						if let selected = viewModel.activeSeries.first(where: { $0.id == viewModel.selectedSeriesID }) {
+							Button { editingSeries = selected } label: {
+								Label(selected.frequency.label, systemImage: "arrow.clockwise")
+									.font(Theme.Typography.body14).foregroundStyle(Theme.Colors.accent)
+									.padding(.horizontal, Theme.Spacing.s14).frame(minHeight: 44)
+									.background(Theme.Colors.accentTint).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+							}
+						}
+						if viewModel.activeSeries.count > 1 {
+							Menu {
+								ForEach(viewModel.activeSeries) { series in
+									Button { viewModel.selectedSeriesID = series.id } label: { seriesOption(series) }
+								}
+							} label: {
+								Label("Choose a series", systemImage: "arrow.clockwise")
+									.font(Theme.Typography.body14).foregroundStyle(Theme.Colors.accent)
+									.padding(.horizontal, Theme.Spacing.s14).frame(minHeight: 44)
+									.background(Theme.Colors.accentTint).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+							}
+						} else if viewModel.seriesLoadFailed, let titleID = viewModel.selectedTitleID {
+							Button("Try again") { Task { await viewModel.loadSeries(for: titleID) } }
+						}
+					}
+				}
+			}
+			.padding(.top, Theme.Spacing.s18)
 
 			Spacer()
 
 			SaveButton(
 				title: "Save expense",
 				isLoading: viewModel.isSaving,
-				isDisabled: !viewModel.form.canSave) {
+				isDisabled: !viewModel.form.canSave || viewModel.isLoadingSeries || viewModel.isResolvingTitle || (viewModel.activeSeries.count > 1 && viewModel.selectedSeriesID == nil)) {
 					showSuggestions = false
 					Task { await viewModel.save() }
 				}
@@ -125,6 +163,10 @@ struct AddExpenseView: View {
 			if let saveError = viewModel.saveError { errorToast(saveError) }
 		}
 		.padding(.horizontal, Theme.Spacing.xxl)
+	}
+
+	private func seriesOption(_ series: RecurringSeries) -> some View {
+		Text(verbatim: "\(series.frequency.label), \(series.amount.formatted()), \(series.nextDate.formatted(date: .abbreviated, time: .omitted))")
 	}
 
 	/// Overlaid on the eyebrow row, whose intrinsic height is shorter than a

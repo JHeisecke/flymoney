@@ -17,6 +17,8 @@ protocol ExpenseRepository: Sendable {
 	func expenses(in interval: DateInterval, titleID: UUID?) async throws -> [Expense]
 	/// Recurring expenses from all months, newest first.
 	func recurringExpenses() async throws -> [Expense]
+	func hasRecurringExpenses() async throws -> Bool
+	func recurringSeriesID(forExpenseID id: UUID) async throws -> UUID?
 
 	func hasExpenses() async throws -> Bool
 
@@ -40,4 +42,9 @@ struct ExpenseDigest: Equatable, Sendable {
 	let titleID: UUID
 	/// `importFingerprint != nil`.
 	let isImported: Bool
+}
+
+extension ExpenseRepository {
+	func hasRecurringExpenses() async throws -> Bool { try await !recurringExpenses().isEmpty }
+	func recurringSeriesID(forExpenseID id: UUID) async throws -> UUID? { try await recurringExpenses().first { $0.id == id }?.recurringSeriesID }
 }

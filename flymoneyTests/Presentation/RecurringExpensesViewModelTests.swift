@@ -55,5 +55,6 @@ struct RecurringExpensesViewModelTests {
 
 private struct EmptyRecurringSeriesUseCases: RecurringSeriesUseCases {
 	func all() async throws -> [RecurringSeries] { [] }
+	func contains(originExpenseID: UUID) async throws -> Bool { false }
 	func save(_ series: RecurringSeries) async throws {}
 }

@@ -40,7 +40,7 @@ struct RootView: View {
                     onImportRequested: { showFilePicker = true })
             }
             Tab("History", systemImage: "list.bullet", value: TabID.history) {
-                HistoryView(viewModel: historyViewModel, assembly: assembly)
+                HistoryView(viewModel: historyViewModel, assembly: assembly, isVisible: selection == .history)
             }
             Tab(value: TabID.titles) {
                 TitlesView(

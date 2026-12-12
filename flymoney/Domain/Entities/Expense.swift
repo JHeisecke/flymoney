@@ -14,6 +14,7 @@ struct Expense: Identifiable, Equatable, Sendable {
 	var date: Date
 	var detail: String?
 	var isRecurring: Bool
+	var recurringSeriesID: UUID? = nil
 	var newSeriesFrequency: RecurrenceFrequency? = nil
 
 	init(id: UUID = UUID(), amount: Money, titleID: UUID, date: Date, detail: String? = nil, isRecurring: Bool = false) {

@@ -16,6 +16,9 @@ struct ExpenseEditView: View {
 
 	@State private var showSuggestions = false
 	@State private var hasSeries: Bool?
+	@State private var linkedSeries: RecurringSeries?
+	@State private var editingSeries = false
+	@State private var seriesLookupFailed = false
 	@State private var amountText: String = ""
 	private let locale: Locale = .current
 
@@ -54,8 +57,17 @@ struct ExpenseEditView: View {
 				} else {
 					DateChipView(date: $model.date)
 					if hasSeries == true {
-						Text("This payment belongs to a recurring series. Manage it in Recurring expenses.")
-							.font(Theme.Typography.body13).foregroundStyle(Theme.Colors.textSubtle)
+						Button { editingSeries = true } label: {
+							Label(linkedSeries?.frequency.label ?? "Edit recurrence", systemImage: "arrow.clockwise")
+						}
+						.buttonStyle(.bordered)
+					}
+				}
+
+				if seriesLookupFailed {
+					VStack(spacing: Theme.Spacing.sm) {
+						Text("Couldn’t check recurrence. Try again.").font(Theme.Typography.body13).foregroundStyle(Theme.Colors.danger)
+						Button("Try again") { Task { await checkSeries() } }
 					}
 				}
 
@@ -100,7 +112,20 @@ struct ExpenseEditView: View {
 			if error != nil { haptics.error() }
 		}
 		.onAppear { syncAmountText() }
-		.task { hasSeries = try? await assembly.hasRecurringSeries(originExpenseID: model.id) }
+		.task { await checkSeries() }
+		.sheet(isPresented: $editingSeries, onDismiss: { Task { await checkSeries() } }) {
+			if let linkedSeries {
+				RecurringSeriesEditor(series: linkedSeries, originDate: nil, title: model.titleName) { value in
+					try await assembly.recurringSeries().save(value)
+				}
+			}
+		}
+	}
+
+	private func checkSeries() async {
+		seriesLookupFailed = false
+		do { linkedSeries = try await assembly.series(forExpenseID: model.id); hasSeries = linkedSeries != nil }
+		catch { seriesLookupFailed = true }
 	}
 
 	private var amountField: some View {

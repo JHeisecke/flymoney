@@ -113,19 +113,62 @@ struct RecurrenceSettingsView: View {
 			ScrollView {
 				VStack(alignment: .leading, spacing: Theme.Spacing.md) {
 					Text("Frequency").font(Theme.Typography.body14).foregroundStyle(Theme.Colors.textSubtle)
-					VStack(spacing: 0) {
-						ForEach(RecurrenceFrequency.allCases) { option in
-							Button { frequency = option } label: {
-								HStack { Text(option.label).font(Theme.Typography.body14); Spacer(); if option == frequency { Image(systemName: "checkmark").foregroundStyle(Theme.Colors.accent) } }
-								.padding(Theme.Spacing.s14).frame(minHeight: 44).contentShape(.rect)
-							}
-							.foregroundStyle(option == frequency ? Theme.Colors.accent : Theme.Colors.inkSecondary)
-							.accessibilityAddTraits(option == frequency ? .isSelected : [])
-						}
-					}.background(Theme.Colors.card).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+					FrequencyChoices(frequency: frequency) { frequency = $0 }
 					HStack { Text("Next date"); Spacer(); Text(frequency.next(after: date, anchorDay: Calendar.current.component(.day, from: date)).formatted(date: .abbreviated, time: .omitted)) }
 						.font(Theme.Typography.body14).padding(Theme.Spacing.s14).background(Theme.Colors.card).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
 					Button(role: .destructive, action: remove) { Text("Remove repetition").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect) }.padding(.horizontal, Theme.Spacing.s14)
+				}.padding(Theme.Spacing.lg)
+			}.background(Theme.Colors.surface)
+			.navigationTitle("Repetition").navigationBarTitleDisplayMode(.inline)
+			.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton { dismiss() } } }
+		}
+	}
+}
+
+private struct FrequencyChoices: View {
+	let frequency: RecurrenceFrequency
+	let select: (RecurrenceFrequency) -> Void
+
+	var body: some View {
+		VStack(spacing: 0) {
+			ForEach(RecurrenceFrequency.allCases) { option in
+				Button { select(option) } label: {
+					HStack {
+						Text(option.label).font(Theme.Typography.body14)
+						Spacer()
+						if option == frequency { Image(systemName: "checkmark").foregroundStyle(Theme.Colors.accent) }
+					}
+					.padding(Theme.Spacing.s14).frame(minHeight: 44).contentShape(.rect)
+				}
+				.foregroundStyle(option == frequency ? Theme.Colors.accent : Theme.Colors.inkSecondary)
+				.accessibilityAddTraits(option == frequency ? .isSelected : [])
+			}
+		}.background(Theme.Colors.card).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+	}
+}
+
+struct ExistingSeriesFrequencyView: View {
+	@Environment(\.dismiss) private var dismiss
+	let series: RecurringSeries
+	let save: (RecurrenceFrequency) async -> Bool
+	@State private var isSaving = false
+	@State private var failed = false
+
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+					Text("Frequency").font(Theme.Typography.body14).foregroundStyle(Theme.Colors.textSubtle)
+					FrequencyChoices(frequency: series.frequency) { frequency in
+						guard !isSaving else { return }
+						isSaving = true
+						failed = false
+						Task {
+							if await save(frequency) { dismiss() } else { failed = true }
+							isSaving = false
+						}
+					}.disabled(isSaving)
+					if failed { Text("Couldn’t save. Try again.").foregroundStyle(Theme.Colors.danger) }
 				}.padding(Theme.Spacing.lg)
 			}.background(Theme.Colors.surface)
 			.navigationTitle("Repetition").navigationBarTitleDisplayMode(.inline)

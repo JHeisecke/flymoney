@@ -2,6 +2,8 @@
 //  RecurringSeriesRepositoryTests.swift
 //  flymoneyTests
 //
+//  Created by Javier Heisecke on 2026-12-12.
+//
 
 import Foundation
 import Testing
@@ -26,6 +28,7 @@ struct RecurringSeriesRepositoryTests {
 		stored.status = .paused
 		try await series.save(stored)
 		first.amount = Money(minorUnits: 300, currencyCode: "USD")
+		first.newSeriesFrequency = nil
 		try await expenses.update(first)
 		try await expenses.delete(id: first.id)
 		let reader = SwiftDataRecurringSeriesRepository(modelContainer: container)
@@ -33,6 +36,23 @@ struct RecurringSeriesRepositoryTests {
 		#expect(saved.amount == Money(minorUnits: 999, currencyCode: "EUR"))
 		#expect(saved.status == .paused)
 		#expect(try await expenses.recurringExpenses().map(\.id) == [other.id])
+	}
+	@Test("A payment retains its chosen series without changing either series")
+	func linkedPayment() async throws {
+		let container = try TestSupport.makeContainer()
+		let expenses = SwiftDataExpenseRepository(modelContainer: container)
+		let repository = SwiftDataRecurringSeriesRepository(modelContainer: container)
+		let title = UUID(), now = Date()
+		let first = RecurringSeries(originExpenseID: UUID(), titleID: title, amount: Money(minorUnits: 100, currencyCode: "USD"), frequency: .weekly, nextDate: now, anchorDay: 1)
+		let second = RecurringSeries(originExpenseID: UUID(), titleID: title, amount: first.amount, frequency: .monthly, nextDate: now, anchorDay: 1)
+		try await repository.save(first); try await repository.save(second)
+		var payment = Expense(amount: first.amount, titleID: title, date: now, isRecurring: true)
+		payment.recurringSeriesID = second.id
+		try await expenses.add(payment)
+		#expect(try await expenses.recurringSeriesID(forExpenseID: payment.id) == second.id)
+		#expect(try await repository.find(id: second.id, originExpenseID: payment.id)?.id == second.id)
+		#expect(try await repository.all().count == 2)
+		#expect(try await repository.find(id: second.id, originExpenseID: payment.id)?.nextDate == now)
 	}
 	@Test("A legacy expense cannot be converted twice")
 	func conversionIsIdempotent() async throws {

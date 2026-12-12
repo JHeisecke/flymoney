@@ -10,11 +10,14 @@ import SwiftUI
 struct TitleEditorView: View {
 	@Bindable var viewModel: TitleEditorViewModel
 	@Environment(\.haptics) private var haptics
+	let assembly: AppAssembly
 	let onSave: @MainActor () async -> Void
 	let onCancel: @MainActor () -> Void
 	let onExpenseDeleted: @MainActor () async -> Void
 
 	@State private var limitText: String = ""
+	@State private var editingSeries: SeriesSelection?
+	@State private var seriesLookupFailed = false
 	@State private var pendingExpenseDeletion: HistoryRow?
 	private let locale: Locale = .current
 
@@ -87,6 +90,19 @@ struct TitleEditorView: View {
 								ForEach(viewModel.rows) { row in
 									HStack(spacing: 0) {
 										ExpenseRowView(row: row, prioritizeTitle: false, showsRecordedDate: true)
+										if row.isRecurring {
+											Button { Task {
+												do {
+													if let series = try await assembly.series(forExpenseID: row.id) {
+														editingSeries = SeriesSelection(series: series, originDate: nil)
+													} else {
+														let day = Calendar.current.component(.day, from: row.date)
+																												editingSeries = SeriesSelection(series: RecurringSeries(originExpenseID: row.id, titleID: row.titleID, amount: row.amount, frequency: .monthly, nextDate: RecurrenceFrequency.monthly.next(after: row.date, anchorDay: day), anchorDay: day), originDate: row.date)
+													}
+												}
+												catch { seriesLookupFailed = true }
+											} } label: { Label("Edit recurrence", systemImage: "arrow.clockwise").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
+										}
 										Button {
 											pendingExpenseDeletion = row
 										} label: {
@@ -160,6 +176,10 @@ struct TitleEditorView: View {
 				Text(verbatim: "\(row.amount.formatted()) · \(row.date.formatted(date: .abbreviated, time: .shortened))")
 			}
 		}
+		.sheet(item: $editingSeries) { selection in
+			RecurringSeriesEditor(series: selection.series, originDate: selection.originDate, title: model.name) { value in try await assembly.recurringSeries().save(value) }
+		}
+		.alert("Couldn’t check recurrence. Try again.", isPresented: $seriesLookupFailed) { Button("OK", role: .cancel) {} }
 		.task { await viewModel.load() }
 		.onChange(of: model.saveError) { _, error in
 			if error != nil { haptics.error() }

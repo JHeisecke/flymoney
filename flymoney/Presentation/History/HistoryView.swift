@@ -9,15 +9,19 @@ import SwiftUI
 
 struct HistoryView: View {
 	@State private var viewModel: HistoryViewModel
-	@State private var guides = GuideCoordinator()
+	@State private var guides: GuideCoordinator
 	@State private var sharingRole: SharingRole?
 	@State private var showsRecurringExpenses = false
+	@State private var showsRecurringTip = false
 	@Environment(\.haptics) private var haptics
 	let assembly: AppAssembly
+	let isVisible: Bool
 
-	init(viewModel: HistoryViewModel, assembly: AppAssembly) {
+	init(viewModel: HistoryViewModel, assembly: AppAssembly, isVisible: Bool = true) {
 		self.viewModel = viewModel
 		self.assembly = assembly
+		_guides = State(initialValue: GuideCoordinator(seen: assembly.onboardingSeen))
+		self.isVisible = isVisible
 	}
 
 	var body: some View {
@@ -41,7 +45,13 @@ struct HistoryView: View {
 		}
 		.background(Theme.Colors.surface)
 		.modifier(GuidePresentation(coordinator: guides))
-		.task { await viewModel.load() }
+		.task(id: isVisible) {
+			guard isVisible else { showsRecurringTip = false; return }
+			await viewModel.load()
+			guard !Task.isCancelled, !assembly.onboardingSeen.recurringHistoryTipSeen,
+				(try? await assembly.hasSavedRecurringExpense()) == true else { return }
+			showsRecurringTip = true
+		}
 		.onChange(of: viewModel.month) { _, _ in
 			Task { await viewModel.load() }
 		}
@@ -78,9 +88,18 @@ struct HistoryView: View {
 				.font(Theme.Typography.display27)
 				.tracking(-0.5)
 				.foregroundStyle(Theme.Colors.ink)
-			Spacer()
+			Spacer(minLength: 0)
+			if showsRecurringTip {
+				Text("Recurring expenses")
+					.font(Theme.Typography.body13).lineLimit(1).minimumScaleFactor(0.7)
+					.padding(8).background(Theme.Colors.card)
+					.clipShape(.rect(cornerRadius: Theme.Radius.md)).shadow(Theme.Shadow.subtle)
+					.allowsHitTesting(false)
+					.onAppear { assembly.onboardingSeen.recurringHistoryTipSeen = true }
+			}
 			Button {
-				guides.request(.recurringList) { showsRecurringExpenses = true }
+				showsRecurringTip = false
+				showsRecurringExpenses = true
 			} label: {
 				Label("View recurring expenses", systemImage: "arrow.clockwise")
 					.labelStyle(.iconOnly)
@@ -89,6 +108,7 @@ struct HistoryView: View {
 					.contentShape(.rect)
 			}
 			.buttonStyle(.hapticPlain)
+
 			Menu {
 				Button("Share this month", systemImage: "qrcode") {
 					let month = viewModel.month
@@ -120,10 +140,7 @@ struct HistoryView: View {
 							.accessibilityHint(
 								Text(String(localized: "Edits this expense."))
 							)
-							.listRowInsets(EdgeInsets())
-							.listRowSeparator(.visible, edges: .bottom)
-							.listRowSeparatorTint(Theme.Colors.borderDivider)
-							.listRowBackground(Theme.Colors.card)
+							.expenseListRowStyle()
 						}
 						.onDelete { offsets in
 							for offset in offsets {

@@ -39,6 +39,7 @@ struct UpdateExpenseUseCaseImpl: UpdateExpenseUseCase {
 		var expense = Expense(id: id, amount: amount, titleID: title.id, date: date, detail: detail, isRecurring: isRecurring)
 		expense.newSeriesFrequency = newSeriesFrequency
 		try await expenses.update(expense)
+		expense.newSeriesFrequency = nil
 		return expense
 	}
 }

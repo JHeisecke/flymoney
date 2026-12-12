@@ -2,6 +2,8 @@
 //  RecurringSeries.swift
 //  flymoney
 //
+//  Created by Javier Heisecke on 2026-12-12.
+//
 
 import Foundation
 

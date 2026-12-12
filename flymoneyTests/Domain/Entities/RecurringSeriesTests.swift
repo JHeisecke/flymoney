@@ -2,6 +2,8 @@
 //  RecurringSeriesTests.swift
 //  flymoneyTests
 //
+//  Created by Javier Heisecke on 2026-12-12.
+//
 
 import Foundation
 import Testing

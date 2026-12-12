@@ -81,11 +81,11 @@ struct ModelMigrationTests {
 		#expect(fetched.first?.detail == nil)
 	}
 
-	@Test("Historical schemas remain registered through V11")
+	@Test("Historical schemas remain registered through V12")
 	func v5SchemaRegistered() {
-		#expect(ModelMigrationPlan.schemas.count == 11)
+		#expect(ModelMigrationPlan.schemas.count == 12)
 		#expect(ExpenseSchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
-		#expect(ModelMigrationPlan.stages.count == 10)
+		#expect(ModelMigrationPlan.stages.count == 11)
 	}
 
 	@Test("V10 marked expenses survive migration without inferred series")
@@ -97,7 +97,7 @@ struct ModelMigrationTests {
 		do {
 			let container = try ModelContainer(for: oldSchema, configurations: ModelConfiguration(schema: oldSchema, url: url))
 			let context = ModelContext(container)
-			context.insert(ExpenseModel(id: id, amountMinorUnits: 350, currencyCode: "USD", titleID: UUID(), date: .now, isRecurring: true))
+			context.insert(ExpenseSchemaV9.ExpenseModel(id: id, amountMinorUnits: 350, currencyCode: "USD", titleID: UUID(), date: .now, isRecurring: true))
 			try context.save()
 		}
 		let container = try ModelContainer(for: ModelSchema.schema, migrationPlan: ModelMigrationPlan.self,
@@ -107,6 +107,27 @@ struct ModelMigrationTests {
 		#expect(expenses.first?.id == id)
 		#expect(expenses.first?.isRecurring == true)
 		#expect(try context.fetch(FetchDescriptor<RecurringSeriesModel>()).isEmpty)
+	}
+
+	@Test("V11 expenses and series migrate without inventing membership")
+	func v11PreservesExpensesAndSeries() throws {
+		let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+		defer { try? FileManager.default.removeItem(at: url) }
+		let expenseID = UUID(), titleID = UUID()
+		let oldSchema = Schema(versionedSchema: ExpenseSchemaV11.self)
+		do {
+			let container = try ModelContainer(for: oldSchema, configurations: ModelConfiguration(schema: oldSchema, url: url))
+			let context = ModelContext(container)
+			context.insert(ExpenseSchemaV9.ExpenseModel(id: expenseID, amountMinorUnits: 350, currencyCode: "USD", titleID: titleID, date: .now, isRecurring: true))
+			context.insert(RecurringSeriesModel(RecurringSeries(originExpenseID: expenseID, titleID: titleID, amount: Money(minorUnits: 350, currencyCode: "USD"), frequency: .weekly, nextDate: .now, anchorDay: 1)))
+			try context.save()
+		}
+		let container = try ModelContainer(for: ModelSchema.schema, migrationPlan: ModelMigrationPlan.self, configurations: ModelConfiguration(schema: ModelSchema.schema, url: url))
+		let context = ModelContext(container)
+		let expense = try #require(context.fetch(FetchDescriptor<ExpenseModel>()).first)
+		#expect(expense.id == expenseID)
+		#expect(expense.recurringSeriesID == nil)
+		#expect(try context.fetch(FetchDescriptor<RecurringSeriesModel>()).first?.originExpenseID == expenseID)
 	}
 
 	@Test("V6 keeps its original version identifier")

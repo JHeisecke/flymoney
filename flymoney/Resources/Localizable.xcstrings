@@ -1,26 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Create series" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crear serie"
-          }
-        }
-      }
-    },
-    "This payment belongs to a recurring series. Manage it in Recurring expenses." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este pago pertenece a una serie recurrente. Gestionala en Pagos recurrentes."
-          }
-        }
-      }
-    },
     "" : {
 
     },
@@ -1001,6 +981,16 @@
         }
       }
     },
+    "Choose a series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una serie"
+          }
+        }
+      }
+    },
     "Choose bank" : {
       "localizations" : {
         "es" : {
@@ -1129,6 +1119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corrige los movimientos y elige cuáles guardar. Los reintegros reducen el total."
+          }
+        }
+      }
+    },
+    "Couldn’t check recurrence. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo comprobar la repetición. Inténtalo de nuevo."
           }
         }
       }
@@ -1281,6 +1281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crear categoría nueva"
+          }
+        }
+      }
+    },
+    "Create series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear serie"
           }
         }
       }
@@ -2990,6 +3000,16 @@
         }
       }
     },
+    "One-time expense" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gasto único"
+          }
+        }
+      }
+    },
     "Open Add and enter the amount." : {
       "localizations" : {
         "es" : {
@@ -3392,7 +3412,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar repetición"
+            "value" : "Quitar"
           }
         }
       }
@@ -4316,6 +4336,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este ya está en tu historial."
+          }
+        }
+      }
+    },
+    "This payment belongs to a recurring series. Manage it in Recurring expenses." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este pago pertenece a una serie recurrente. Gestionala en Pagos recurrentes."
           }
         }
       }

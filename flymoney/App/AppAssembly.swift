@@ -12,6 +12,7 @@ import SwiftUI
 
 @MainActor
 final class AppAssembly {
+	let onboardingSeen = OnboardingSeenStore()
 	private let container: ModelContainer
 	private let currencyProvider: CurrencyProvider
 	private let expenseRepo: ExpenseRepository
@@ -146,7 +147,8 @@ final class AppAssembly {
 			searchTitles: makeSearchExpenseTitlesUseCase(),
 			remainingBudget: makeRemainingBudgetUseCase(),
 			fetchLimits: makeFetchEffectiveLimitsUseCase(),
-			currencyCode: currencyProvider.defaultCurrencyCode)
+			currencyCode: currencyProvider.defaultCurrencyCode,
+			seriesUseCases: recurringSeries(), seen: onboardingSeen)
 	}
 
 	func makeHistoryViewModel() -> HistoryViewModel {
@@ -160,9 +162,23 @@ final class AppAssembly {
 			currencyCode: currencyProvider.defaultCurrencyCode)
 	}
 
+	func hasSavedRecurringExpense() async throws -> Bool {
+		try await expenseRepo.hasRecurringExpenses()
+	}
+
+	func recurringSeries() -> any RecurringSeriesUseCases {
+		RecurringSeriesUseCasesImpl(repository: SwiftDataRecurringSeriesRepository(modelContainer: container))
+	}
+
+	func series(forExpenseID id: UUID) async throws -> RecurringSeries? {
+		let seriesID = try await expenseRepo.recurringSeriesID(forExpenseID: id)
+		let repository = SwiftDataRecurringSeriesRepository(modelContainer: container)
+		return try await repository.find(id: seriesID, originExpenseID: id)
+	}
+
 	func hasRecurringSeries(originExpenseID: UUID) async throws -> Bool {
 		let useCases = RecurringSeriesUseCasesImpl(repository: SwiftDataRecurringSeriesRepository(modelContainer: container))
-		return try await useCases.all().contains { $0.originExpenseID == originExpenseID }
+		return try await useCases.contains(originExpenseID: originExpenseID)
 	}
 
 	func makeRecurringExpensesViewModel() -> RecurringExpensesViewModel {

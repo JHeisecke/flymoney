@@ -17,6 +17,7 @@ final class ExpenseModel {
 	var date: Date
 	var detail: String?
 	var isRecurring: Bool = false
+	var recurringSeriesID: UUID?
 	/// Set only for statement-imported expenses; `nil` for hand-entered ones.
 	/// Not a uniqueness constraint — see `StatementImportMapper`.
 	var importFingerprint: String?

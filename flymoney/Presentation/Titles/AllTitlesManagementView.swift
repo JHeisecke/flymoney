@@ -9,15 +9,18 @@ import SwiftUI
 
 struct AllTitlesManagementView: View {
 	@State private var viewModel: AllTitlesManagementViewModel
+	let assembly: AppAssembly
 	var onSelect: ((ExpenseTitle) -> Void)?
 	private let onExpenseDeleted: @MainActor () async -> Void
 
 	init(
 		viewModel: AllTitlesManagementViewModel,
+		assembly: AppAssembly,
 		onSelect: ((ExpenseTitle) -> Void)? = nil,
 		onExpenseDeleted: @escaping @MainActor () async -> Void = {}
 	) {
 		_viewModel = State(initialValue: viewModel)
+		self.assembly = assembly
 		self.onSelect = onSelect
 		self.onExpenseDeleted = onExpenseDeleted
 	}
@@ -76,6 +79,7 @@ struct AllTitlesManagementView: View {
 		.sheet(item: $viewModel.editor) { editorVM in
 			TitleEditorView(
 				viewModel: editorVM,
+				assembly: assembly,
 				onSave: { await viewModel.save(editorVM.form) },
 				onCancel: { viewModel.editor = nil },
 				onExpenseDeleted: onExpenseDeleted)

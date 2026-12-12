@@ -59,7 +59,7 @@ final class RecurringExpensesViewModel {
 			titleNames = titlesByID
 			series = try await seriesUseCases.all().sorted { $0.nextDate < $1.nextDate }
 			let linkedIDs = Set(series.map(\.originExpenseID))
-			let expenses = fetchedExpenses.filter { !linkedIDs.contains($0.id) }
+			let expenses = fetchedExpenses.filter { !linkedIDs.contains($0.id) && $0.recurringSeriesID == nil }
 			let grouped = Dictionary(grouping: expenses) { CalendarMonth.containing($0.date, using: calendar) }
 			let sections = grouped.sorted { $0.key.key > $1.key.key }.map { month, expenses in
 				let rows = expenses.map { expense in
