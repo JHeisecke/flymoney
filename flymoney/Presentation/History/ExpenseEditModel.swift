@@ -17,6 +17,8 @@ final class ExpenseEditModel: Identifiable {
 	var date: Date
 	var detail: String
 	var isRecurring: Bool
+	let wasRecurring: Bool
+	var recurrenceFrequency: RecurrenceFrequency = .monthly
 	let currencyCode: String
 
 	var amountError: String?
@@ -44,6 +46,7 @@ final class ExpenseEditModel: Identifiable {
 		self.date = row.date
 		self.detail = row.detail ?? ""
 		self.isRecurring = row.isRecurring
+		self.wasRecurring = row.isRecurring
 		self.currencyCode = row.amount.currencyCode
 		self.searchTitles = searchTitles
 		self.fetchLimits = fetchLimits

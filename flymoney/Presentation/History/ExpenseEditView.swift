@@ -15,6 +15,7 @@ struct ExpenseEditView: View {
 	let onCancel: @MainActor () -> Void
 
 	@State private var showSuggestions = false
+	@State private var hasSeries: Bool?
 	@State private var amountText: String = ""
 	private let locale: Locale = .current
 
@@ -44,7 +45,19 @@ struct ExpenseEditView: View {
 						.foregroundStyle(Theme.Colors.danger)
 				}
 
-				DateChipView(date: $model.date, isRecurring: $model.isRecurring)
+				if hasSeries == false {
+					if model.wasRecurring {
+						DateChipView(date: $model.date, isRecurring: $model.isRecurring)
+					} else {
+						DateChipView(date: $model.date, isRecurring: $model.isRecurring, frequency: $model.recurrenceFrequency)
+					}
+				} else {
+					DateChipView(date: $model.date)
+					if hasSeries == true {
+						Text("This payment belongs to a recurring series. Manage it in Recurring expenses.")
+							.font(Theme.Typography.body13).foregroundStyle(Theme.Colors.textSubtle)
+					}
+				}
 
 				ExpenseNoteField(text: $model.detail)
 
@@ -59,7 +72,7 @@ struct ExpenseEditView: View {
 				SaveButton(
 					title: "Save",
 					isLoading: false,
-					isDisabled: !model.canSave) {
+					isDisabled: !model.canSave || hasSeries == nil) {
 						showSuggestions = false
 						Task { await onSave() }
 					}
@@ -87,6 +100,7 @@ struct ExpenseEditView: View {
 			if error != nil { haptics.error() }
 		}
 		.onAppear { syncAmountText() }
+		.task { hasSeries = try? await assembly.hasRecurringSeries(originExpenseID: model.id) }
 	}
 
 	private var amountField: some View {

@@ -10,6 +10,7 @@ import SwiftUI
 struct DateChipView: View {
 	@Binding var date: Date
 	var isRecurring: Binding<Bool>? = nil
+	var frequency: Binding<RecurrenceFrequency>? = nil
 
 	@State private var isPickerPresented = false
 
@@ -39,7 +40,7 @@ struct DateChipView: View {
 			.frame(minHeight: 44)
 
 			if let isRecurring {
-				RecurrenceChipButton(isRecurring: isRecurring)
+				RecurrenceChipButton(isRecurring: isRecurring, frequency: frequency, date: date)
 			}
 		}
 		.popover(isPresented: $isPickerPresented, attachmentAnchor: .point(.bottom)) {
@@ -66,30 +67,69 @@ struct DateChipView: View {
 
 private struct RecurrenceChipButton: View {
 	@Binding var isRecurring: Bool
-	@State private var guides = GuideCoordinator()
+	var frequency: Binding<RecurrenceFrequency>?
+	let date: Date
+	@State private var showingSettings = false
 
 	var body: some View {
 		Button {
-			if isRecurring { isRecurring = false }
-			else { guides.request(.recurringExpense) { isRecurring = true } }
+			if !isRecurring { frequency?.wrappedValue = .monthly; isRecurring = true }
+			else if frequency != nil { showingSettings = true }
+			else { isRecurring = false }
 		} label: {
-			Label("Recurring expense", systemImage: "arrow.clockwise")
-				.labelStyle(.iconOnly)
-				.font(.title2)
-				.foregroundStyle(isRecurring ? Theme.Colors.accent : Theme.Colors.textSubtle)
-				.frame(width: 44, height: 38)
-				.background(isRecurring ? Theme.Colors.accentTint : Theme.Colors.card)
-				.clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
-				.overlay {
-					RoundedRectangle(cornerRadius: Theme.Radius.pillSm)
-						.stroke(isRecurring ? Theme.Colors.accent : Theme.Colors.borderSubtle, lineWidth: 1)
-				}
-				.frame(minHeight: 44)
-				.contentShape(.rect)
+			HStack(spacing: Theme.Spacing.sm) {
+				Image(systemName: "arrow.clockwise").font(.title2)
+				if isRecurring, let frequency { Text(frequency.wrappedValue.label).font(Theme.Typography.body14) }
+			}
+			.foregroundStyle(isRecurring ? Theme.Colors.accent : Theme.Colors.textSubtle)
+			.padding(.horizontal, isRecurring && frequency != nil ? Theme.Spacing.s14 : 10)
+			.frame(minWidth: 44, minHeight: 38)
+			.background(isRecurring ? Theme.Colors.accentTint : Theme.Colors.card)
+			.clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+			.overlay { RoundedRectangle(cornerRadius: Theme.Radius.pillSm).stroke(isRecurring ? Theme.Colors.accent : Theme.Colors.borderSubtle, lineWidth: 1) }
+			.frame(minHeight: 44)
+			.contentShape(.rect)
 		}
 		.buttonStyle(.hapticPlain)
-		.accessibilityValue(isRecurring ? String(localized: "On") : String(localized: "Off"))
+		.accessibilityLabel("Recurring expense")
+		.accessibilityValue(isRecurring ? (frequency?.wrappedValue.label ?? String(localized: "On")) : String(localized: "Off"))
 		.accessibilityAddTraits(isRecurring ? .isSelected : [])
-		.modifier(GuidePresentation(coordinator: guides))
+		.sheet(isPresented: $showingSettings) {
+			if let frequency {
+				RecurrenceSettingsView(frequency: frequency, date: date) { isRecurring = false; showingSettings = false }
+					.presentationDetents([.medium, .large])
+			}
+		}
+	}
+}
+
+struct RecurrenceSettingsView: View {
+	@Environment(\.dismiss) private var dismiss
+	@Binding var frequency: RecurrenceFrequency
+	let date: Date
+	let remove: () -> Void
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+					Text("Frequency").font(Theme.Typography.body14).foregroundStyle(Theme.Colors.textSubtle)
+					VStack(spacing: 0) {
+						ForEach(RecurrenceFrequency.allCases) { option in
+							Button { frequency = option } label: {
+								HStack { Text(option.label).font(Theme.Typography.body14); Spacer(); if option == frequency { Image(systemName: "checkmark").foregroundStyle(Theme.Colors.accent) } }
+								.padding(Theme.Spacing.s14).frame(minHeight: 44).contentShape(.rect)
+							}
+							.foregroundStyle(option == frequency ? Theme.Colors.accent : Theme.Colors.inkSecondary)
+							.accessibilityAddTraits(option == frequency ? .isSelected : [])
+						}
+					}.background(Theme.Colors.card).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+					HStack { Text("Next date"); Spacer(); Text(frequency.next(after: date, anchorDay: Calendar.current.component(.day, from: date)).formatted(date: .abbreviated, time: .omitted)) }
+						.font(Theme.Typography.body14).padding(Theme.Spacing.s14).background(Theme.Colors.card).clipShape(.rect(cornerRadius: Theme.Radius.pillSm))
+					Button(role: .destructive, action: remove) { Text("Remove repetition").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect) }.padding(.horizontal, Theme.Spacing.s14)
+				}.padding(Theme.Spacing.lg)
+			}.background(Theme.Colors.surface)
+			.navigationTitle("Repetition").navigationBarTitleDisplayMode(.inline)
+			.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton { dismiss() } } }
+		}
 	}
 }

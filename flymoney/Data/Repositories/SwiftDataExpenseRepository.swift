@@ -22,7 +22,14 @@ actor SwiftDataExpenseRepository: ExpenseRepository {
 			isRecurring: expense.isRecurring
 		)
 		modelContext.insert(model)
-		try modelContext.save()
+		if let frequency = expense.newSeriesFrequency {
+			let day = Calendar.current.component(.day, from: expense.date)
+			let series = RecurringSeries(originExpenseID: expense.id, titleID: expense.titleID,
+				amount: expense.amount, frequency: frequency,
+				nextDate: frequency.next(after: expense.date, anchorDay: day), anchorDay: day)
+			modelContext.insert(RecurringSeriesModel(series))
+		}
+		do { try modelContext.save() } catch { modelContext.rollback(); throw error }
 	}
 
 	func update(_ expense: Expense) async throws {
@@ -37,7 +44,16 @@ actor SwiftDataExpenseRepository: ExpenseRepository {
 		model.date = expense.date
 		model.detail = expense.detail
 		model.isRecurring = expense.isRecurring
-		try modelContext.save()
+		if let frequency = expense.newSeriesFrequency {
+			let originID = expense.id
+			let existing = FetchDescriptor<RecurringSeriesModel>(predicate: #Predicate { $0.originExpenseID == originID })
+			guard try modelContext.fetch(existing).isEmpty else { modelContext.rollback(); throw RecurringSeriesError.alreadyConfigured }
+			let day = Calendar.current.component(.day, from: expense.date)
+			modelContext.insert(RecurringSeriesModel(RecurringSeries(originExpenseID: expense.id, titleID: expense.titleID,
+				amount: expense.amount, frequency: frequency,
+				nextDate: frequency.next(after: expense.date, anchorDay: day), anchorDay: day)))
+		}
+		do { try modelContext.save() } catch { modelContext.rollback(); throw error }
 	}
 
 	func delete(id: UUID) async throws {

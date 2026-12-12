@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Create series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear serie"
+          }
+        }
+      }
+    },
+    "This payment belongs to a recurring series. Manage it in Recurring expenses." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este pago pertenece a una serie recurrente. Gestionala en Pagos recurrentes."
+          }
+        }
+      }
+    },
     "" : {
 
     },
@@ -322,6 +342,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acción"
+          }
+        }
+      }
+    },
+    "Activate monthly repetition when adding an expense." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa la repetición mensual al añadir un gasto."
+          }
+        }
+      }
+    },
+    "Active" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activas"
           }
         }
       }
@@ -1570,6 +1610,16 @@
         }
       }
     },
+    "Edit recurrence" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar repetición"
+          }
+        }
+      }
+    },
     "Edit Row" : {
       "localizations" : {
         "es" : {
@@ -1692,12 +1742,52 @@
         }
       }
     },
+    "Every 2 weeks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada 2 semanas"
+          }
+        }
+      }
+    },
+    "Every month" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada mes"
+          }
+        }
+      }
+    },
     "Every row in this group shares it — rename the group to change it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas las filas de este grupo la comparten — cambiá el nombre del grupo para cambiarla."
+          }
+        }
+      }
+    },
+    "Every week" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada semana"
+          }
+        }
+      }
+    },
+    "Every year" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada año"
           }
         }
       }
@@ -1779,7 +1869,18 @@
         }
       }
     },
+    "Find and manage series in History under Recurring expenses." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encuentra y gestiona las series en Historial, en Pagos recurrentes."
+          }
+        }
+      }
+    },
     "Find marked expenses grouped by month." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1790,6 +1891,7 @@
       }
     },
     "Find marked expenses in History under Recurring expenses." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1828,6 +1930,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encontrá las 10 minas. El primer casillero es seguro."
+          }
+        }
+      }
+    },
+    "Finish series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalizar serie"
+          }
+        }
+      }
+    },
+    "Finished" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalizadas"
           }
         }
       }
@@ -1896,6 +2018,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "flymoney no pudo leer ese archivo."
+          }
+        }
+      }
+    },
+    "Frequency" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frecuencia"
           }
         }
       }
@@ -2296,7 +2428,18 @@
         }
       }
     },
+    "Manage recurring series and find older marked expenses." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestiona las series recurrentes y encuentra los gastos marcados anteriormente."
+          }
+        }
+      }
+    },
     "Mark an expense to find it in Recurring expenses." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2673,6 +2816,16 @@
         }
       }
     },
+    "Next date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próxima fecha"
+          }
+        }
+      }
+    },
     "Next month" : {
       "localizations" : {
         "es" : {
@@ -2884,6 +3037,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excedido por %@"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausadas"
           }
         }
       }
@@ -3214,12 +3387,32 @@
         }
       }
     },
+    "Remove repetition" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar repetición"
+          }
+        }
+      }
+    },
     "Renames this group" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambia el nombre de este grupo"
+          }
+        }
+      }
+    },
+    "Repetition" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetición"
           }
         }
       }
@@ -3268,6 +3461,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al reemplazar se actualiza la copia guardada. Los límites cargados y los gastos se conservarán."
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar"
           }
         }
       }
@@ -3632,6 +3835,16 @@
         }
       }
     },
+    "Set up a recurring series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar una serie recurrente"
+          }
+        }
+      }
+    },
     "Share" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3910,7 +4123,18 @@
         }
       }
     },
+    "Tap the active capsule to change or remove repetition." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la cápsula activa para cambiar o quitar la repetición."
+          }
+        }
+      }
+    },
     "Tap the arrow again to remove the mark." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3930,7 +4154,18 @@
         }
       }
     },
+    "Tap the circular arrow when adding an expense to repeat monthly." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la flecha circular al añadir un gasto para repetirlo cada mes."
+          }
+        }
+      }
+    },
     "Tap the circular arrow when adding or editing an expense." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4350,6 +4585,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuidado dónde pisás"
+          }
+        }
+      }
+    },
+    "Without frequency" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin frecuencia"
           }
         }
       }

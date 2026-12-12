@@ -316,7 +316,12 @@ enum ExpenseSchemaV10: VersionedSchema {
     }
 }
 
+enum ExpenseSchemaV11: VersionedSchema {
+	static let versionIdentifier = Schema.Version(11, 0, 0)
+	static var models: [any PersistentModel.Type] { ExpenseSchemaV10.models + [RecurringSeriesModel.self] }
+}
+
 enum ModelSchema {
-	static let models: [any PersistentModel.Type] = ExpenseSchemaV10.models
+	static let models: [any PersistentModel.Type] = ExpenseSchemaV11.models
 	static let schema = Schema(models)
 }

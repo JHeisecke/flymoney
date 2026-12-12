@@ -113,7 +113,7 @@ Tests use **Swift Testing** (`@Test`/`#expect`), not XCTest.
 ## 5. Project facts
 
 - Xcode project uses **synced folder groups** (`PBXFileSystemSynchronizedRootGroup`). Files added under `flymoney/` auto-join the target — **no `project.pbxproj` editing needed for sources.**
-- Bundle id: `com.jheisecke.cashfly` (app), `com.jheisecke.cashfly.Import` (share extension), App Group `group.com.jheisecke.cashfly`. The scheme and product are named `flymoney`; the bundle id is not.
+- The `flymoney (DEV)` scheme uses Debug for every action. Debug uses `com.jheisecke.cashfly.dev` and Release uses `com.jheisecke.cashfly`. The extension adds `.Import` to the app ID and both targets use the App Group prefixed with `group.`. The shared `flymoney` scheme archives Release for distribution.
 - Set/keep: `IPHONEOS_DEPLOYMENT_TARGET = 18.0`, `SWIFT_VERSION = 6.0`, strict concurrency `complete`.
 - Verify builds on iOS 18 simulator before marking a stage done.
 

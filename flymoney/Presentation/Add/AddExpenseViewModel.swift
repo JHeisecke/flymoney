@@ -188,7 +188,7 @@ final class AddExpenseViewModel {
 		saveError = nil
 		do {
 			_ = try await addExpense.execute(
-				amount: clean.amount, titleName: clean.titleName, date: clean.date, detail: clean.detail, isRecurring: form.isRecurring)
+				amount: clean.amount, titleName: clean.titleName, date: clean.date, detail: clean.detail, frequency: form.isRecurring ? form.recurrenceFrequency : nil)
 			didSaveGuidedExpense = showFirstExpenseHelp
 			finishFirstExpenseHelp()
 			searchTask?.cancel()

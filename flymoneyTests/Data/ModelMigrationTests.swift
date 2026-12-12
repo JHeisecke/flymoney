@@ -81,11 +81,32 @@ struct ModelMigrationTests {
 		#expect(fetched.first?.detail == nil)
 	}
 
-	@Test("Historical schemas remain registered through V10")
+	@Test("Historical schemas remain registered through V11")
 	func v5SchemaRegistered() {
-		#expect(ModelMigrationPlan.schemas.count == 10)
+		#expect(ModelMigrationPlan.schemas.count == 11)
 		#expect(ExpenseSchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
-		#expect(ModelMigrationPlan.stages.count == 9)
+		#expect(ModelMigrationPlan.stages.count == 10)
+	}
+
+	@Test("V10 marked expenses survive migration without inferred series")
+	func v10PreservesLegacyRecurrence() throws {
+		let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+		defer { try? FileManager.default.removeItem(at: url) }
+		let id = UUID()
+		let oldSchema = Schema(versionedSchema: ExpenseSchemaV10.self)
+		do {
+			let container = try ModelContainer(for: oldSchema, configurations: ModelConfiguration(schema: oldSchema, url: url))
+			let context = ModelContext(container)
+			context.insert(ExpenseModel(id: id, amountMinorUnits: 350, currencyCode: "USD", titleID: UUID(), date: .now, isRecurring: true))
+			try context.save()
+		}
+		let container = try ModelContainer(for: ModelSchema.schema, migrationPlan: ModelMigrationPlan.self,
+			configurations: ModelConfiguration(schema: ModelSchema.schema, url: url))
+		let context = ModelContext(container)
+		let expenses = try context.fetch(FetchDescriptor<ExpenseModel>())
+		#expect(expenses.first?.id == id)
+		#expect(expenses.first?.isRecurring == true)
+		#expect(try context.fetch(FetchDescriptor<RecurringSeriesModel>()).isEmpty)
 	}
 
 	@Test("V6 keeps its original version identifier")

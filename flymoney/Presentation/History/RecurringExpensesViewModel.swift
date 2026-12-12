@@ -24,6 +24,9 @@ final class RecurringExpensesViewModel {
 	}
 
 	private(set) var phase = Phase.loading
+	private(set) var series: [RecurringSeries] = []
+	private(set) var titleNames: [UUID: String] = [:]
+	private let seriesUseCases: any RecurringSeriesUseCases
 	private let fetchExpenses: any FetchRecurringExpensesUseCase
 	private let fetchTitles: any FetchExpenseTitlesUseCase
 	private let calendar: Calendar
@@ -31,21 +34,32 @@ final class RecurringExpensesViewModel {
 	init(
 		fetchExpenses: any FetchRecurringExpensesUseCase,
 		fetchTitles: any FetchExpenseTitlesUseCase,
+		seriesUseCases: any RecurringSeriesUseCases,
 		calendar: Calendar = .current
 	) {
 		self.fetchExpenses = fetchExpenses
 		self.fetchTitles = fetchTitles
+		self.seriesUseCases = seriesUseCases
 		self.calendar = calendar
+	}
+
+	func save(_ value: RecurringSeries) async throws {
+		try await seriesUseCases.save(value)
+		await load()
 	}
 
 	func load() async {
 		phase = .loading
 		do {
 			let titles = try await fetchTitles.execute()
-			let expenses = try await fetchExpenses.execute()
+			let fetchedExpenses = try await fetchExpenses.execute()
 			guard !Task.isCancelled else { return }
 
 			let titlesByID = Dictionary(uniqueKeysWithValues: titles.map { ($0.id, $0.name) })
+			titleNames = titlesByID
+			series = try await seriesUseCases.all().sorted { $0.nextDate < $1.nextDate }
+			let linkedIDs = Set(series.map(\.originExpenseID))
+			let expenses = fetchedExpenses.filter { !linkedIDs.contains($0.id) }
 			let grouped = Dictionary(grouping: expenses) { CalendarMonth.containing($0.date, using: calendar) }
 			let sections = grouped.sorted { $0.key.key > $1.key.key }.map { month, expenses in
 				let rows = expenses.map { expense in

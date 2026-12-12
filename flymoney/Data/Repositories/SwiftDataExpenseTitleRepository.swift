@@ -43,7 +43,9 @@ actor SwiftDataExpenseTitleRepository: ExpenseTitleRepository, ModelActor {
 		for model in try context.fetch(descriptor) {
 			context.delete(model)
 		}
-		try context.save()
+		let series = FetchDescriptor<RecurringSeriesModel>(predicate: #Predicate { $0.titleID == id })
+		for model in try context.fetch(series) { context.delete(model) }
+		do { try context.save() } catch { context.rollback(); throw error }
 	}
 
 	func title(id: UUID) async throws -> ExpenseTitle? {

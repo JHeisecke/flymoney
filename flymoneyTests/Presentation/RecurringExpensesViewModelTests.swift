@@ -36,6 +36,7 @@ struct RecurringExpensesViewModelTests {
 		let model = RecurringExpensesViewModel(
 			fetchExpenses: FetchRecurringExpensesUseCaseImpl(expenses: expenses),
 			fetchTitles: FetchExpenseTitlesUseCaseImpl(titles: titles),
+			seriesUseCases: EmptyRecurringSeriesUseCases(),
 			calendar: calendar
 		)
 		await model.load()
@@ -50,4 +51,9 @@ struct RecurringExpensesViewModelTests {
 		#expect(rows.map(\.amount) == [newest.amount, later.amount, earlier.amount])
 		#expect(rows.allSatisfy { $0.titleName == "Internet" })
 	}
+}
+
+private struct EmptyRecurringSeriesUseCases: RecurringSeriesUseCases {
+	func all() async throws -> [RecurringSeries] { [] }
+	func save(_ series: RecurringSeries) async throws {}
 }

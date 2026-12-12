@@ -130,7 +130,8 @@ final class HistoryViewModel {
 		do {
 			let updated = try await updateExpense.execute(
 				id: model.id, amount: clean.amount, titleName: clean.titleName,
-				date: clean.date, detail: clean.detail, isRecurring: model.isRecurring)
+				date: clean.date, detail: clean.detail, isRecurring: model.isRecurring,
+				newSeriesFrequency: !model.wasRecurring && model.isRecurring ? model.recurrenceFrequency : nil)
 			editor = nil
 			if titlesByID[updated.titleID] == nil {
 				let titles = try await fetchTitles.execute()

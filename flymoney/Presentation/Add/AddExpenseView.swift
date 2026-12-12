@@ -107,7 +107,7 @@ struct AddExpenseView: View {
 			ExpenseNoteField(text: $viewModel.form.detail)
 				.padding(.top, Theme.Spacing.s14)
 
-			DateChipView(date: $viewModel.form.date, isRecurring: $viewModel.form.isRecurring)
+			DateChipView(date: $viewModel.form.date, isRecurring: $viewModel.form.isRecurring, frequency: $viewModel.form.recurrenceFrequency)
 				.padding(.top, Theme.Spacing.s18)
 
 			Spacer()

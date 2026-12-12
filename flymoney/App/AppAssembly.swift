@@ -160,10 +160,16 @@ final class AppAssembly {
 			currencyCode: currencyProvider.defaultCurrencyCode)
 	}
 
+	func hasRecurringSeries(originExpenseID: UUID) async throws -> Bool {
+		let useCases = RecurringSeriesUseCasesImpl(repository: SwiftDataRecurringSeriesRepository(modelContainer: container))
+		return try await useCases.all().contains { $0.originExpenseID == originExpenseID }
+	}
+
 	func makeRecurringExpensesViewModel() -> RecurringExpensesViewModel {
 		RecurringExpensesViewModel(
 			fetchExpenses: FetchRecurringExpensesUseCaseImpl(expenses: expenseRepo),
-			fetchTitles: makeFetchExpenseTitlesUseCase())
+			fetchTitles: makeFetchExpenseTitlesUseCase(),
+			seriesUseCases: RecurringSeriesUseCasesImpl(repository: SwiftDataRecurringSeriesRepository(modelContainer: container)))
 	}
 
 	func makeParseStatementUseCase() -> any ParseStatementUseCase {

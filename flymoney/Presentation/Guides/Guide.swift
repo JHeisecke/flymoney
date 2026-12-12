@@ -53,12 +53,12 @@ enum Guide: String, CaseIterable, Identifiable {
 			]
 		case .recurringExpense:
 			[
-				"Mark an expense to find it in Recurring expenses.",
+				"Activate monthly repetition when adding an expense.",
 				"Record each payment manually.",
 			]
 		case .recurringList:
 			[
-				"Find marked expenses grouped by month.",
+				"Manage recurring series and find older marked expenses.",
 			]
 		case .shareBudget:
 			[
@@ -99,15 +99,15 @@ enum Guide: String, CaseIterable, Identifiable {
 			]
 		case .recurringExpense:
 			[
-				"Tap the circular arrow when adding or editing an expense.",
-				"Find marked expenses in History under Recurring expenses.",
+				"Tap the circular arrow when adding an expense to repeat monthly.",
+				"Find and manage series in History under Recurring expenses.",
 				"Record each payment manually.",
-				"Tap the arrow again to remove the mark.",
+				"Tap the active capsule to change or remove repetition.",
 			]
 		case .recurringList:
 			[
 				"Tap the circular arrow in History.",
-				"Find marked expenses grouped by month.",
+				"Manage recurring series and find older marked expenses.",
 				"Record each payment manually.",
 			]
 		case .shareBudget:

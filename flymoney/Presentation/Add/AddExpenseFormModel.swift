@@ -16,6 +16,7 @@ final class AddExpenseFormModel {
 	var date: Date = Date()
 	var detail: String = ""
 	var isRecurring = false
+	var recurrenceFrequency: RecurrenceFrequency = .monthly
 
 	var amountError: String?
 	var titleError: String?
@@ -55,6 +56,7 @@ final class AddExpenseFormModel {
 		date = Date()
 		detail = ""
 		isRecurring = false
+		recurrenceFrequency = .monthly
 		amountError = nil
 		titleError = nil
 	}

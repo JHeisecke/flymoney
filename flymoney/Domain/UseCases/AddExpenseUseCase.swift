@@ -8,7 +8,14 @@
 import Foundation
 
 protocol AddExpenseUseCase: Sendable {
+	func execute(amount: Money, titleName: String, date: Date, detail: String?, frequency: RecurrenceFrequency?) async throws -> Expense
 	func execute(amount: Money, titleName: String, date: Date, detail: String?, isRecurring: Bool) async throws -> Expense
+}
+
+extension AddExpenseUseCase {
+	func execute(amount: Money, titleName: String, date: Date, detail: String?, frequency: RecurrenceFrequency?) async throws -> Expense {
+		try await execute(amount: amount, titleName: titleName, date: date, detail: detail, isRecurring: frequency != nil)
+	}
 }
 
 struct AddExpenseUseCaseImpl: AddExpenseUseCase {
@@ -16,6 +23,14 @@ struct AddExpenseUseCaseImpl: AddExpenseUseCase {
 	let titles: ExpenseTitleRepository
 
 	func execute(amount: Money, titleName: String, date: Date, detail: String?, isRecurring: Bool = false) async throws -> Expense {
+		return try await add(amount: amount, titleName: titleName, date: date, detail: detail, isRecurring: isRecurring, frequency: nil)
+	}
+
+	func execute(amount: Money, titleName: String, date: Date, detail: String?, frequency: RecurrenceFrequency?) async throws -> Expense {
+		return try await add(amount: amount, titleName: titleName, date: date, detail: detail, isRecurring: frequency != nil, frequency: frequency)
+	}
+
+	private func add(amount: Money, titleName: String, date: Date, detail: String?, isRecurring: Bool, frequency: RecurrenceFrequency?) async throws -> Expense {
 		let trimmed = titleName.trimmingCharacters(in: .whitespacesAndNewlines)
 		let title: ExpenseTitle
 		if let existing = try await titles.title(named: trimmed) {
@@ -25,7 +40,8 @@ struct AddExpenseUseCaseImpl: AddExpenseUseCase {
 			try await titles.upsert(title)
 		}
 		try await titles.recordUsage(titleID: title.id, at: .now)
-		let expense = Expense(amount: amount, titleID: title.id, date: date, detail: detail, isRecurring: isRecurring)
+		var expense = Expense(amount: amount, titleID: title.id, date: date, detail: detail, isRecurring: isRecurring)
+		expense.newSeriesFrequency = frequency
 		try await expenses.add(expense)
 		return expense
 	}

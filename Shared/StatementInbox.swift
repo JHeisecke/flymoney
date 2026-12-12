@@ -12,8 +12,6 @@ import os
 /// `flymoney` app target and the `flymoneyImport` share extension target —
 /// Foundation only, so the extension never links SwiftData or StatementKit.
 enum StatementInbox {
-    static let appGroupID = "group.com.jheisecke.cashfly"
-
     /// Test-only seam. The real App Group container needs the entitlement on
     /// the running process, which a unit test host does not carry — tests
     /// scope this to a temp directory instead via `$containerOverride.withValue`.
@@ -27,7 +25,11 @@ enum StatementInbox {
     /// `nil` means the App Group entitlement is missing or misconfigured —
     /// never treat that the same as an empty inbox.
     static func containerURL(fileManager: FileManager = .default) -> URL? {
-        containerOverride ?? fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+        if let containerOverride { return containerOverride }
+        guard let groupID = Bundle.main.object(forInfoDictionaryKey: "StatementAppGroupIdentifier") as? String else {
+            return nil
+        }
+        return fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID)
     }
 
     private static func inboxURL(fileManager: FileManager = .default) -> URL? {
